@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📈 Stock Price Predictor - AI Powered</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            background: linear-gradient(135deg, #8B7355 0%, #6B4423 100%);
+            min-height: 100vh;
+            padding: 25px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: #DEB887;
+            border-radius: 15px;
+            padding: 0;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .gradient-border {
+            height: 5px;
+            background: linear-gradient(90deg, #8B4513, #A0522D, #CD853F, #DAA520, #8B4513);
+            border-radius: 15px 15px 0 0;
+        }
+
+        .header-content {
+            background: #F5E6D3;
+            padding: 30px;
+            border-radius: 0 0 15px 15px;
+        }
+
+        .title-container {
+            text-align: center;
+        }
+
+        .title {
+            font-size: 42px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .title .emoji { color: #8B4513; }
+        .title .text1 { color: #D2691E; }
+        .title .text2 { color: #DAA520; }
+
+        .subtitle {
+            font-size: 16px;
+            color: #795548;
+        }
+
+        /* Card */
+        .card {
+            background: #F5E6D3;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border: 3px solid transparent;
+            background-clip: padding-box;
+            position: relative;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: -3px;
+            left: -3px;
+            right: -3px;
+            bottom: -3px;
+            background: linear-gradient(135deg, #8B4513, #A0522D, #CD853F, #DAA520);
+            border-radius: 15px;
+            z-index: -1;
+        }
+
+        .card-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #8B4513;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            color: #3E2723;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #D2691E;
+            border-radius: 8px;
+            background: #FFF8DC;
+            font-size: 16px;
+            color: #3E2723;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #DAA520;
+            box-shadow: 0 0 10px rgba(218, 165, 32, 0.3);
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-right: 10px;
+        }
+
+        .btn-primary {
+            background: #1a202c;
+            color: #DAA520;
+        }
+
+        .btn-primary:hover {
+            background: #2d3748;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(218, 165, 32, 0.4);
+        }
+
+        .btn-secondary {
+            background: #1a202c;
+            color: #CD853F;
+        }
+
+        .btn-secondary:hover {
+            background: #2d3748;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(205, 133, 63, 0.4);
+        }
+
+        /* Results */
+        .result-box {
+            background: #FFF8DC;
+            border: 2px solid #D2691E;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            font-family: 'Courier New', monospace;
+            color: #3E2723;
+            white-space: pre-wrap;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #DAA520;
+            font-weight: bold;
+        }
+
+        .error {
+            background: #ffebee;
+            border-color: #ef5350;
+            color: #c62828;
+        }
+
+        /* Status */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            background: #E8D4B8;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-success { background: #8FBC8F; }
+        .status-warning { background: #DAA520; }
+        .status-error { background: #CD5C5C; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .title {
+                font-size: 28px;
+            }
+
+            .btn {
+                display: block;
+                width: 100%;
+                margin-bottom: 10px;
+                margin-right: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="gradient-border"></div>
+            <div class="header-content">
+                <div class="title-container">
+                    <div class="title">
+                        <span class="emoji">📈</span>
+                        <span class="text1">AI Stock</span>
+                        <span class="text2">Predictor</span>
+                    </div>
+                    <div class="subtitle">Powered by Deep Learning (LSTM Neural Network)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Card -->
+        <div class="card">
+            <h2 class="card-title">🎯 Predict Stock Price</h2>
+            
+            <div class="form-group">
+                <label class="form-label">Select Date:</label>
+                <input type="date" id="dateInput" class="form-input" value="2022-10-24">
+            </div>
+
+            <div>
+                <button class="btn btn-primary" onclick="predictPrice()">
+                    🔮 PREDICT PRICE
+                </button>
+                <button class="btn btn-secondary" onclick="getDatasetInfo()">
+                    📊 DATASET INFO
+                </button>
+            </div>
+
+            <div id="resultBox" class="result-box" style="display: none;"></div>
+
+            <div class="status-bar">
+                <span id="statusDot" class="status-dot status-success"></span>
+                <span id="statusText">Ready to predict!</span>
+            </div>
+        </div>
+
+        <!-- Info Card -->
+        <div class="card">
+            <h2 class="card-title">💡 How to Use</h2>
+            <div style="color: #3E2723; line-height: 1.8;">
+                <p><strong>1️⃣</strong> Select a date using the date picker above</p>
+                <p><strong>2️⃣</strong> Click "PREDICT PRICE" to get AI prediction</p>
+                <p><strong>3️⃣</strong> For historical dates, you'll see actual vs predicted comparison</p>
+                <p><strong>4️⃣</strong> For future dates, you'll get price forecasts</p>
+                <br>
+                <p><strong>⚠️ Disclaimer:</strong> Predictions are based on historical patterns. Use for educational purposes only.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function updateStatus(message, type = 'success') {
+            const statusText = document.getElementById('statusText');
+            const statusDot = document.getElementById('statusDot');
+            
+            statusText.textContent = message;
+            statusDot.className = 'status-dot status-' + type;
+        }
+
+        function showResult(content, isError = false) {
+            const resultBox = document.getElementById('resultBox');
+            resultBox.style.display = 'block';
+            resultBox.textContent = content;
+            
+            if (isError) {
+                resultBox.classList.add('error');
+            } else {
+                resultBox.classList.remove('error');
+            }
+        }
+
+        async function predictPrice() {
+            const date = document.getElementById('dateInput').value;
+            
+            if (!date) {
+                alert('Please select a date');
+                return;
+            }
+
+            updateStatus('Making prediction...', 'warning');
+            showResult('Loading...', false);
+
+            try {
+                const response = await fetch('/api/predict/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ date: date })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    let result = '';
+                    
+                    if (data.prediction_type === 'historical') {
+                        result = `
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                        🎯 PREDICTION COMPLETE                             ║
+╚═══════════════════════════════════════════════════════════════════════════╝
+
+📅 SELECTED DATE
+   └─ ${data.selected_date}
+
+📅 ACTUAL DATE IN DATASET
+   └─ ${data.actual_date}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+💰 PREDICTED PRICE
+   └─ ₹${data.predicted_price.toFixed(2)}
+
+💰 ACTUAL PRICE
+   └─ ₹${data.actual_price.toFixed(2)}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📊 ANALYSIS
+   ├─ Price Difference: ₹${data.difference.toFixed(2)}
+   ├─ Accuracy: ${data.accuracy.toFixed(2)}%
+   └─ Status: ${data.accuracy > 98 ? '✅ Excellent Prediction!' : data.accuracy > 95 ? '✓ Good Prediction' : '⚠️ Moderate Variance'}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+                    } else {
+                        result = `
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                     🔮 FUTURE PRICE FORECAST                              ║
+╚═══════════════════════════════════════════════════════════════════════════╝
+
+📅 FORECAST DATE
+   └─ ${data.selected_date}
+
+📅 DAYS INTO FUTURE
+   └─ ${data.days_ahead} days from last known data
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+💰 PREDICTED PRICE
+   └─ ₹${data.predicted_price.toFixed(2)}
+
+💰 LAST KNOWN PRICE
+   └─ ₹${data.last_known_price.toFixed(2)}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📈 FORECAST ANALYSIS
+   ├─ Expected Change: ${data.change_percent > 0 ? '📈' : '📉'} ${Math.abs(data.change_percent).toFixed(2)}%
+   └─ Trend: ${data.change_percent > 0 ? '🟢 Bullish (Expected to Rise)' : '🔴 Bearish (Expected to Fall)'}
+
+⚠️  Note: This is a ${data.days_ahead}-day forecast. Accuracy decreases with longer timeframes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+                    }
+                    
+                    showResult(result);
+                    updateStatus('✓ Prediction complete!', 'success');
+                } else {
+                    showResult('Error: ' + (data.error || 'Unknown error'), true);
+                    updateStatus('✗ Prediction failed', 'error');
+                }
+            } catch (error) {
+                showResult('Error: ' + error.message, true);
+                updateStatus('✗ Connection error', 'error');
+            }
+        }
+
+        async function getDatasetInfo() {
+            updateStatus('Loading dataset info...', 'warning');
+            showResult('Loading...', false);
+
+            try {
+                const response = await fetch('/api/dataset-info/');
+                const data = await response.json();
+
+                const result = `
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                     📊 DATASET INFORMATION                                ║
+╚═══════════════════════════════════════════════════════════════════════════╝
+
+📈 STOCK DATA
+   ├─ Total Records: ${data.total_records.toLocaleString()}
+   ├─ Date Range: ${data.date_range.start} → ${data.date_range.end}
+   └─ Latest Price: ₹${data.latest_price.toFixed(2)}
+
+🤖 MODEL INFORMATION
+   ├─ Type: ${data.model_type}
+   ├─ Architecture: 3 LSTM layers with Dropout
+   ├─ Training Window: 60 days
+   └─ Optimization: Adam optimizer with MSE loss
+
+✨ FEATURES
+   ├─ Deep learning predictions with LSTM
+   ├─ Historical price comparison
+   ├─ Future price forecasting
+   └─ Real-time accuracy metrics
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+
+                showResult(result);
+                updateStatus('✓ Dataset info loaded!', 'success');
+            } catch (error) {
+                showResult('Error: ' + error.message, true);
+                updateStatus('✗ Failed to load info', 'error');
+            }
+        }
+
+        // Load dataset info on page load
+        window.onload = function() {
+            getDatasetInfo();
+        };
+    </script>
+</body>
+</html>

@@ -10,7 +10,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.ensemble import RandomForestRegressor
+from tensorflow.keras.models import Sequential, load_model
+from tensorflow.keras.layers import LSTM, Dense, Dropout
+from tensorflow.keras.callbacks import EarlyStopping
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime, timedelta
@@ -351,21 +353,20 @@ class ModernStockPredictionUI:
             
             close_prices = self.data['Close'].values.reshape(-1, 1)
             
-            model_path = 'rf_model.pkl'
-            scaler_path = 'rf_scaler.pkl'
+            model_path = 'lstm_model.h5'
+            scaler_path = 'lstm_scaler.pkl'
             
             if os.path.exists(model_path) and os.path.exists(scaler_path):
-                self.update_status("Loading AI model...", 'warning')
+                self.update_status("Loading LSTM model...", 'warning')
                 
-                with open(model_path, 'rb') as f:
-                    self.model = pickle.load(f)
+                self.model = load_model(model_path)
                 with open(scaler_path, 'rb') as f:
                     self.scaler = pickle.load(f)
                 
                 self.scaled_data = self.scaler.transform(close_prices)
                 self.update_status("✓ Ready to predict!", 'success')
             else:
-                self.update_status("Training AI model...", 'warning')
+                self.update_status("Training LSTM model (this may take a minute)...", 'warning')
                 
                 self.scaler = MinMaxScaler(feature_range=(0,1))
                 self.scaled_data = self.scaler.fit_transform(close_prices)
@@ -378,13 +379,31 @@ class ModernStockPredictionUI:
                 
                 self.X_train, self.y_train = np.array(X), np.array(y)
                 
-                self.model = RandomForestRegressor(n_estimators=50, max_depth=15,
-                                                  random_state=42, n_jobs=-1,
-                                                  min_samples_split=5)
-                self.model.fit(self.X_train, self.y_train)
+                # Reshape for LSTM [samples, time steps, features]
+                self.X_train = np.reshape(self.X_train, (self.X_train.shape[0], self.X_train.shape[1], 1))
                 
-                with open(model_path, 'wb') as f:
-                    pickle.dump(self.model, f)
+                # Build LSTM model
+                self.model = Sequential([
+                    LSTM(units=50, return_sequences=True, input_shape=(self.X_train.shape[1], 1)),
+                    Dropout(0.2),
+                    LSTM(units=50, return_sequences=True),
+                    Dropout(0.2),
+                    LSTM(units=50, return_sequences=False),
+                    Dropout(0.2),
+                    Dense(units=25),
+                    Dense(units=1)
+                ])
+                
+                self.model.compile(optimizer='adam', loss='mean_squared_error')
+                
+                early_stop = EarlyStopping(monitor='loss', patience=5, restore_best_weights=True)
+                
+                self.model.fit(self.X_train, self.y_train, 
+                             batch_size=32, epochs=50, 
+                             callbacks=[early_stop],
+                             verbose=0)
+                
+                self.model.save(model_path)
                 with open(scaler_path, 'wb') as f:
                     pickle.dump(self.scaler, f)
                 
@@ -426,7 +445,7 @@ class ModernStockPredictionUI:
    ├─ Total Records: {len(self.data):,}
    ├─ Date Range: {self.data['Date'].min().strftime('%Y-%m-%d')} → {self.data['Date'].max().strftime('%Y-%m-%d')}
    ├─ Training Samples: {len(self.X_train):,}
-   └─ Model Type: Random Forest Regressor
+   └─ Model Type: LSTM (Long Short-Term Memory) Neural Network
 
 💡 HOW TO USE
    1️⃣  Select a date using the dropdowns above
@@ -434,7 +453,7 @@ class ModernStockPredictionUI:
    3️⃣  Click "VIEW FULL CHART" to see detailed analysis
 
 ⚡ FEATURES
-   ├─ Lightning-fast predictions (<0.1 second)
+   ├─ Deep learning predictions with LSTM
    ├─ Historical price comparison
    ├─ Future price forecasting
    └─ Visual chart analysis
@@ -480,10 +499,10 @@ class ModernStockPredictionUI:
                 
                 if idx >= self.time_steps:
                     start_idx = idx - self.time_steps
-                    sequence = self.scaled_data[start_idx:idx].reshape(1, -1)
+                    sequence = self.scaled_data[start_idx:idx].reshape(1, self.time_steps, 1)
                     
-                    predicted_scaled = self.model.predict(sequence)
-                    predicted_price = self.scaler.inverse_transform([[predicted_scaled[0]]])[0][0]
+                    predicted_scaled = self.model.predict(sequence, verbose=0)
+                    predicted_price = self.scaler.inverse_transform(predicted_scaled)[0][0]
                     actual_price = self.data['Close'].iloc[idx]
                     
                     diff = abs(predicted_price - actual_price)
@@ -526,14 +545,15 @@ class ModernStockPredictionUI:
             else:
                 # Future prediction
                 days_ahead = (selected_date - max_date).days
-                last_sequence = self.scaled_data[-self.time_steps:].flatten()
+                last_sequence = self.scaled_data[-self.time_steps:]
                 
                 current_sequence = last_sequence.copy()
                 for _ in range(days_ahead):
-                    next_pred = self.model.predict(current_sequence.reshape(1, -1))
-                    current_sequence = np.append(current_sequence[1:], next_pred)
+                    next_pred = self.model.predict(current_sequence.reshape(1, self.time_steps, 1), verbose=0)
+                    current_sequence = np.append(current_sequence[1:], next_pred[0])
+                    current_sequence = current_sequence.reshape(-1, 1)
                 
-                predicted_price = self.scaler.inverse_transform([[current_sequence[-1]]])[0][0]
+                predicted_price = self.scaler.inverse_transform([[current_sequence[-1][0]]])[0][0]
                 last_price = self.data['Close'].iloc[-1]
                 change = ((predicted_price - last_price) / last_price * 100)
                 
@@ -584,8 +604,8 @@ class ModernStockPredictionUI:
         
         try:
             # Predict on training data
-            predictions = self.model.predict(self.X_train)
-            predictions_prices = self.scaler.inverse_transform(predictions.reshape(-1, 1))
+            predictions = self.model.predict(self.X_train, verbose=0)
+            predictions_prices = self.scaler.inverse_transform(predictions)
             actual_prices = self.scaler.inverse_transform(self.y_train.reshape(-1, 1))
             
             # Calculate metrics

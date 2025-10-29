@@ -3,4 +3,8 @@ pandas
 matplotlib
 scikit-learn
 tensorflow
+django
+djangorestframework
+django-cors-headers
+tensorflow
 
